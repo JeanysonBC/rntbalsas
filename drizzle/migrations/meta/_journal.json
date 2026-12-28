@@ -8,6 +8,13 @@
       "when": 1798495217083,
       "tag": "0000_create_menu_and_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798496096992,
+      "tag": "0001_restrict_admin_to_owner_email",
+      "breakpoints": true
     }
   ]
 }
