@@ -65,7 +65,7 @@ export async function renderMenuPoster(input: {
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não foi possível gerar a imagem.");
-  ctx.drawImage(await loadImage("/cardapio/fundo.jpg"), 0, 0, W, H);
+  ctx.drawImage(await loadImage("/fundo.jpg"), 0, 0, W, H);
   ctx.textBaseline = "middle";
 
   const isSide = (category: string) => category === "Acompanhamentos";
