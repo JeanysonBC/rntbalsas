@@ -1,42 +1,55 @@
 import type { MenuSection } from "./menu";
-import { SITE } from "./site";
 
-// Instagram Story size.
+// Story do Instagram. O fundo (madeira, logo e título) vem de public/cardapio/fundo.jpg.
 const W = 1080;
 const H = 1920;
-const CONTENT_TOP = 790;
-const CONTENT_BOTTOM = 1610;
-const CONTENT_WIDTH = 900;
-
-const COLORS = {
-  paperTop: "#fbf4e4",
-  paperBottom: "#f0e2c6",
-  green: "#2f6b3f",
-  red: "#c0281f",
-  brown: "#4a2c1d",
-  clay: "#8a4a2b",
-  cream: "#fbf4e4",
-};
-
+const TOP = 660;
+const BOTTOM = 1770;
+const BROWN = "#4a2110";
+const GREEN = "#2c4a22";
+const LINE = "#a0663c";
 const DISPLAY = '"Fraunces", Georgia, serif';
-const SANS = '"Figtree", system-ui, sans-serif';
+
+// Fotos em public/cardapio/. Para um prato novo, salve a foto ali e acrescente o nome aqui.
+const PHOTOS = [
+  "chambaril",
+  "panelada",
+  "bife-acebolado",
+  "galinha-caipira",
+  "assado-de-panela",
+  "frango-frito",
+  "porco-frito",
+  "estrogonofe-de-frango",
+  "figado-acebolado",
+];
+
+function slug(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Não foi possível carregar o logo."));
+    img.onerror = () => reject(new Error("Não foi possível carregar a imagem."));
     img.src = src;
   });
 }
 
-function sectionsHeight(sections: MenuSection[], size: number): number {
-  let total = 0;
-  sections.forEach((section, index) => {
-    if (index > 0) total += size * 0.9;
-    total += size * 1.25 + section.items.length * size * 1.36;
-  });
-  return total;
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(" ")) {
+    const last = lines[lines.length - 1];
+    if (last && ctx.measureText(`${last} ${word}`).width <= width) {
+      lines[lines.length - 1] = `${last} ${word}`;
+    } else lines.push(word);
+  }
+  return lines;
 }
 
 export async function renderMenuPoster(input: {
@@ -44,116 +57,70 @@ export async function renderMenuPoster(input: {
   dateLabel: string;
   logoUrl: string;
 }): Promise<Blob> {
-  const { sections, dateLabel, logoUrl } = input;
-
-  await Promise.all([
-    document.fonts.load(`700 80px ${DISPLAY}`),
-    document.fonts.load(`500 60px ${DISPLAY}`),
-    document.fonts.load(`700 40px ${SANS}`),
-    document.fonts.load(`500 40px ${SANS}`),
-  ]).catch(() => undefined);
-  const logo = await loadImage(logoUrl);
+  const { sections, logoUrl } = input;
+  await document.fonts.load(`700 60px ${DISPLAY}`).catch(() => undefined);
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não foi possível gerar a imagem.");
+  ctx.drawImage(await loadImage("/cardapio/fundo.jpg"), 0, 0, W, H);
+  ctx.textBaseline = "middle";
 
-  const paper = ctx.createLinearGradient(0, 0, 0, H);
-  paper.addColorStop(0, COLORS.paperTop);
-  paper.addColorStop(1, COLORS.paperBottom);
-  ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, W, H);
+  const isSide = (category: string) => category === "Acompanhamentos";
+  const dishes = sections.filter((s) => !isSide(s.category)).flatMap((s) => s.items);
+  const sides = sections.filter((s) => isSide(s.category)).flatMap((s) => s.items);
+  const photos = await Promise.all(
+    dishes.map((d) =>
+      loadImage(PHOTOS.includes(slug(d.name)) ? `/cardapio/${slug(d.name)}.png` : logoUrl),
+    ),
+  );
 
-  ctx.strokeStyle = COLORS.clay;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(36, 36, W - 72, H - 72);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(54, 54, W - 108, H - 108);
+  // Acompanhamentos ficam em texto corrido no pé do papel.
+  ctx.font = `600 34px ${DISPLAY}`;
+  const sideLines = sides.length ? wrap(ctx, sides.map((s) => s.name).join(" • "), 720) : [];
+  const sideHeight = sides.length ? 70 + sideLines.length * 44 : 0;
+  const bottom = BOTTOM - sideHeight;
 
-  const logoSize = 420;
-  ctx.drawImage(logo, (W - logoSize) / 2, 96, logoSize, logoSize);
+  const row = Math.min(129, (bottom - TOP) / Math.max(dishes.length, 1));
+  dishes.forEach((dish, i) => {
+    const y = TOP + row * i + row / 2;
+    const img = photos[i]!;
+    const boxH = Math.min(114, row - 6);
+    const scale = Math.min((boxH * 1.29) / img.width, boxH / img.height);
+    const w = img.width * scale;
+    const h = img.height * scale;
+    ctx.drawImage(img, 176 - w / 2, y - h / 2, w, h);
+
+    const name = dish.name.toUpperCase();
+    let size = Math.min(56, row * 0.5);
+    ctx.font = `700 ${size}px ${DISPLAY}`;
+    size *= Math.min(1, 710 / ctx.measureText(name).width);
+    ctx.font = `700 ${size}px ${DISPLAY}`;
+    ctx.fillStyle = BROWN;
+    ctx.textAlign = "left";
+    ctx.fillText(name, 268, y);
+    if (i < dishes.length - 1) {
+      ctx.fillStyle = LINE;
+      ctx.fillRect(272, y + row / 2 - 1, 266, 3);
+    }
+  });
 
   ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = COLORS.green;
-  ctx.font = `700 104px ${DISPLAY}`;
-  ctx.fillText("Cardápio do Dia", W / 2, 636);
-
-  ctx.fillStyle = COLORS.brown;
-  ctx.font = `500 40px ${SANS}`;
-  ctx.fillText(dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1), W / 2, 704);
-
-  ctx.strokeStyle = COLORS.clay;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(W / 2 - 220, 748);
-  ctx.lineTo(W / 2 - 24, 748);
-  ctx.moveTo(W / 2 + 24, 748);
-  ctx.lineTo(W / 2 + 220, 748);
-  ctx.stroke();
-  ctx.fillStyle = COLORS.red;
-  ctx.beginPath();
-  ctx.moveTo(W / 2, 736);
-  ctx.lineTo(W / 2 + 12, 748);
-  ctx.lineTo(W / 2, 760);
-  ctx.lineTo(W / 2 - 12, 748);
-  ctx.closePath();
-  ctx.fill();
-
-  if (sections.length === 0) {
-    ctx.fillStyle = COLORS.brown;
-    ctx.font = `500 56px ${DISPLAY}`;
-    ctx.fillText("Cardápio em preparação", W / 2, (CONTENT_TOP + CONTENT_BOTTOM) / 2);
-  } else {
-    // Largest type size at which every dish fits the content area.
-    let size = 64;
-    for (; size > 20; size -= 2) {
-      ctx.font = `500 ${size}px ${DISPLAY}`;
-      const widest = Math.max(
-        ...sections.flatMap((s) => s.items.map((item) => ctx.measureText(item.name).width)),
-      );
-      if (
-        widest <= CONTENT_WIDTH &&
-        sectionsHeight(sections, size) <= CONTENT_BOTTOM - CONTENT_TOP
-      ) {
-        break;
-      }
-    }
-
-    let y = CONTENT_TOP + (CONTENT_BOTTOM - CONTENT_TOP - sectionsHeight(sections, size)) / 2;
-    sections.forEach((section, index) => {
-      if (index > 0) y += size * 0.9;
-      ctx.fillStyle = COLORS.red;
-      ctx.font = `700 ${Math.round(size * 0.6)}px ${SANS}`;
-      ctx.fillText(section.category.toUpperCase(), W / 2, y + size * 0.75);
-      y += size * 1.25;
-      ctx.fillStyle = COLORS.brown;
-      ctx.font = `500 ${size}px ${DISPLAY}`;
-      for (const item of section.items) {
-        ctx.fillText(item.name, W / 2, y + size);
-        y += size * 1.36;
-      }
-    });
+  if (!dishes.length && !sides.length) {
+    ctx.fillStyle = BROWN;
+    ctx.font = `700 52px ${DISPLAY}`;
+    ctx.fillText("Cardápio em preparação", W / 2, 1100);
   }
-
-  ctx.fillStyle = COLORS.brown;
-  ctx.font = `500 32px ${SANS}`;
-  ctx.fillText(SITE.posterAddress, W / 2, 1690);
-
-  const pillW = 580;
-  const pillH = 88;
-  const pillX = (W - pillW) / 2;
-  const pillY = 1728;
-  ctx.fillStyle = COLORS.green;
-  ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
-  ctx.fill();
-  ctx.fillStyle = COLORS.cream;
-  ctx.font = `700 40px ${SANS}`;
-  ctx.textBaseline = "middle";
-  ctx.fillText(SITE.instagramHandle, W / 2, pillY + pillH / 2 + 2);
+  if (sides.length) {
+    ctx.fillStyle = GREEN;
+    ctx.font = `700 36px ${DISPLAY}`;
+    ctx.fillText("ACOMPANHAMENTOS", 520, bottom + 36);
+    ctx.fillStyle = BROWN;
+    ctx.font = `600 34px ${DISPLAY}`;
+    sideLines.forEach((line, i) => ctx.fillText(line, 520, bottom + 88 + i * 44));
+  }
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
