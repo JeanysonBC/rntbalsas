@@ -1,6 +1,6 @@
 import type { MenuSection } from "./menu";
 
-// Story do Instagram. O fundo (madeira, logo e título) vem de public/cardapio/fundo.jpg.
+// Story do Instagram. O fundo (madeira, logo e título) vem de public/fundo.jpg.
 const W = 1080;
 const H = 1920;
 const TOP = 660;
@@ -9,17 +9,6 @@ const BROWN = "#4a2110";
 const GREEN = "#2c4a22";
 const LINE = "#a0663c";
 const DISPLAY = '"Fraunces", Georgia, serif';
-
-// Fotos em public/cardapio/. Para um prato novo, salve a foto ali e acrescente o nome aqui.
-
-function slug(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "-");
-}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -46,7 +35,7 @@ export async function renderMenuPoster(input: {
   dateLabel: string;
   logoUrl: string;
 }): Promise<Blob> {
-  const { sections, logoUrl } = input;
+  const { sections } = input;
   await document.fonts.load(`700 60px ${DISPLAY}`).catch(() => undefined);
 
   const canvas = document.createElement("canvas");
@@ -60,8 +49,6 @@ export async function renderMenuPoster(input: {
   const isSide = (category: string) => category === "Acompanhamentos";
   const dishes = sections.filter((s) => !isSide(s.category)).flatMap((s) => s.items);
   const sides = sections.filter((s) => isSide(s.category)).flatMap((s) => s.items);
-  );
-
   // Acompanhamentos ficam em texto corrido no pé do papel.
   ctx.font = `600 34px ${DISPLAY}`;
   const sideLines = sides.length ? wrap(ctx, sides.map((s) => s.name).join(" • "), 720) : [];
@@ -70,17 +57,18 @@ export async function renderMenuPoster(input: {
 
   const row = Math.min(129, (bottom - TOP) / Math.max(dishes.length, 1));
   dishes.forEach((dish, i) => {
+    const y = TOP + row * i + row / 2;
     const name = dish.name.toUpperCase();
     let size = Math.min(56, row * 0.5);
     ctx.font = `700 ${size}px ${DISPLAY}`;
-    size *= Math.min(1, 710 / ctx.measureText(name).width);
+    size *= Math.min(1, 820 / ctx.measureText(name).width);
     ctx.font = `700 ${size}px ${DISPLAY}`;
     ctx.fillStyle = BROWN;
-    ctx.textAlign = "left";
-    ctx.fillText(name, 268, y);
+    ctx.textAlign = "center";
+    ctx.fillText(name, W / 2, y);
     if (i < dishes.length - 1) {
       ctx.fillStyle = LINE;
-      ctx.fillRect(272, y + row / 2 - 1, 266, 3);
+      ctx.fillRect(W / 2 - 133, y + row / 2 - 1, 266, 3);
     }
   });
 
@@ -93,10 +81,10 @@ export async function renderMenuPoster(input: {
   if (sides.length) {
     ctx.fillStyle = GREEN;
     ctx.font = `700 36px ${DISPLAY}`;
-    ctx.fillText("ACOMPANHAMENTOS", 520, bottom + 36);
+    ctx.fillText("ACOMPANHAMENTOS", W / 2, bottom + 36);
     ctx.fillStyle = BROWN;
     ctx.font = `600 34px ${DISPLAY}`;
-    sideLines.forEach((line, i) => ctx.fillText(line, 520, bottom + 88 + i * 44));
+    sideLines.forEach((line, i) => ctx.fillText(line, W / 2, bottom + 88 + i * 44));
   }
 
   return new Promise<Blob>((resolve, reject) => {
