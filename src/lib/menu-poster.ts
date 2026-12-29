@@ -11,17 +11,6 @@ const LINE = "#a0663c";
 const DISPLAY = '"Fraunces", Georgia, serif';
 
 // Fotos em public/cardapio/. Para um prato novo, salve a foto ali e acrescente o nome aqui.
-const PHOTOS = [
-  "chambaril",
-  "panelada",
-  "bife-acebolado",
-  "galinha-caipira",
-  "assado-de-panela",
-  "frango-frito",
-  "porco-frito",
-  "estrogonofe-de-frango",
-  "figado-acebolado",
-];
 
 function slug(name: string): string {
   return name
@@ -71,10 +60,6 @@ export async function renderMenuPoster(input: {
   const isSide = (category: string) => category === "Acompanhamentos";
   const dishes = sections.filter((s) => !isSide(s.category)).flatMap((s) => s.items);
   const sides = sections.filter((s) => isSide(s.category)).flatMap((s) => s.items);
-  const photos = await Promise.all(
-    dishes.map((d) =>
-      loadImage(PHOTOS.includes(slug(d.name)) ? `/cardapio/${slug(d.name)}.png` : logoUrl),
-    ),
   );
 
   // Acompanhamentos ficam em texto corrido no pé do papel.
@@ -85,14 +70,6 @@ export async function renderMenuPoster(input: {
 
   const row = Math.min(129, (bottom - TOP) / Math.max(dishes.length, 1));
   dishes.forEach((dish, i) => {
-    const y = TOP + row * i + row / 2;
-    const img = photos[i]!;
-    const boxH = Math.min(114, row - 6);
-    const scale = Math.min((boxH * 1.29) / img.width, boxH / img.height);
-    const w = img.width * scale;
-    const h = img.height * scale;
-    ctx.drawImage(img, 176 - w / 2, y - h / 2, w, h);
-
     const name = dish.name.toUpperCase();
     let size = Math.min(56, row * 0.5);
     ctx.font = `700 ${size}px ${DISPLAY}`;
